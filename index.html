@@ -111,7 +111,7 @@ body{display:block!important;padding:0!important;overflow-x:hidden;}
 .petcard dd{margin:0;flex:1;min-width:0;display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700;line-height:1.2}
 .petcard dd span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .petcard .hrt{font-style:normal;color:#ef81ad;font-size:15px;flex:none}
-.petcard p{margin:8px 0 0!important;font-size:13px!important;line-height:1.6!important;color:#22577a!important;text-align:left;white-space:pre-line;font-weight:700;word-break:keep-all}
+.petcard p{margin:8px 0 0!important;font-size:13px!important;line-height:1.6!important;color:#22577a!important;text-align:left;white-space:normal;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
 .petcard p.empty{color:#86a9bf!important;font-size:13px!important}
 @media(max-width:1000px){.petcard dt{width:44px;font-size:11px;padding:6px 0 5px}.petcard dd{font-size:13px}.petcard p{font-size:12px!important}}
 @media(max-width:700px){.petcard{grid-column:2;margin:4px 0}.petcard dl{gap:4px}.petcard dt{width:42px;font-size:11px;padding:6px 0 5px}.petcard dd{font-size:13px}}
@@ -213,7 +213,7 @@ function renderHome(){
   const pt=S.pet||{},dash=v=>(v||'').trim()||'-';
   $('petGender').textContent=dash(pt.gender);$('petBreed').textContent=dash(pt.breed);
   $('petBirth').textContent=pt.birth?pt.birth.slice(2).replaceAll('-','.'):'-';
-  const per=(pt.personality||'').trim();$('petPersonality').textContent=per||'EDIT 프로필에서 우리 아이 성격을 적어 주세요 ♡';$('petPersonality').classList.toggle('empty',!per);
+  const per=(pt.personality||'').replace(/\s*\n+\s*/g,' ').trim();$('petPersonality').textContent=per||'EDIT 프로필에서 우리 아이 성격을 적어 주세요 ♡';$('petPersonality').classList.toggle('empty',!per);
   $('plancount').textContent=S.plans.length;$('taskcount').textContent=S.tasks.length;$('photocount').textContent=state.photos.length;
   if(state.petPhoto)$('avatar').src=state.petPhoto;
   const note=(S.notes[today]||'').trim();$('diaryText').textContent=note?'오늘의 한마디: '+note:'오늘도 우리 아이와 행복한 하루를 기록해 보세요 ♡';
@@ -479,9 +479,11 @@ function viewProfile(b){
   el('h4','','반려동물 정보 (서버에 저장)',b);
   makeForm(b,[{k:'name',label:'이름',req:1,max:10},{k:'gender',label:'성별',type:'select',opts:[{v:'',t:'선택 안 함'},'남아','여아']},
     {k:'breed',label:'견종',max:15,ph:'예: 토이푸들'},{k:'birth',label:'생일',type:'date'},
-    {k:'personality',label:'성격 (줄바꿈 가능)',type:'textarea',full:1,max:80,ph:'예: 애교가 많고 사람을 너무 좋아해요!'}],
-    v=>act(()=>req('pds_settings',{method:'POST',prefer:'resolution=merge-duplicates',body:{key:'pet',value:{...S.pet,name:v.name.trim(),gender:v.gender,breed:(v.breed||'').trim(),birth:v.birth,personality:(v.personality||'').replace(/\r/g,'').trim()}}})),
-    {...S.pet});
+    {k:'personality',label:'성격',type:'textarea',full:1,max:80,ph:'예: 애교가 많고 사람을 너무 좋아해요!'}],
+    v=>act(()=>req('pds_settings',{method:'POST',prefer:'resolution=merge-duplicates',body:{key:'pet',value:{...S.pet,name:v.name.trim(),gender:v.gender,breed:(v.breed||'').trim(),birth:v.birth,personality:(v.personality||'').replace(/\s*[\r\n]+\s*/g,' ').trim()}}})),
+    {...S.pet,personality:(S.pet&&S.pet.personality||'').replace(/\s*\n+\s*/g,' ')});
+  const pta=b.querySelector('textarea[name=personality]');
+  if(pta){pta.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});pta.addEventListener('input',()=>{if(/[\r\n]/.test(pta.value)){const c=pta.selectionStart;pta.value=pta.value.replace(/[\r\n]+/g,' ');pta.setSelectionRange(c,c)}})}
   el('div','meta','저장 위치: 서버 데이터베이스(Supabase) · 계획 '+S.plans.length+'개 · 할 일 '+S.tasks.length+'개 · 실행 기록 '+S.runs.length+'개 · 돌아보기 '+S.reviews.length+'개',b);
   el('div','meta','로그인이 없어서 이 주소를 아는 사람은 누구나 보고 고칠 수 있어요. 잠그는 일은 과제 7에서 해요.',b);
 }
