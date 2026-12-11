@@ -137,8 +137,18 @@ display:flex;align-items:center;gap:14px;padding:0 16px;text-align:left;color:va
 #goals{padding-top:6px}
 #goals .pill{display:inline-flex;align-items:center;gap:6px;background:var(--cream2);border-radius:16px;padding:3px 14px;font-family:var(--round);font-size:20px}
 #goals .pill svg{color:var(--red);width:20px;height:20px}
-#goalList{margin-top:8px;display:flex;flex-direction:column;gap:7px;position:relative;z-index:1;width:310px}
-#goalList .chk{font-size:15px}
+#goals{cursor:pointer}
+#goals .pillrow{display:flex;align-items:center;gap:10px}
+#goals .legend{font-size:11.5px;color:var(--brown2);display:flex;gap:8px;align-items:center}
+#goals .legend i{display:inline-block;width:12px;height:7px;border-radius:3px;vertical-align:1px;margin-right:3px}
+#goalList{margin-top:8px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:1;width:318px}
+.cmpRow{display:grid;grid-template-columns:92px 1fr 78px;gap:8px;align-items:center;font-size:13px}
+.cmpName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars{display:flex;flex-direction:column;gap:3px}
+.bar{height:7px;border-radius:4px;background:#e2d2b4;min-width:2px}
+.bar.real{background:var(--green)}.bar.over{background:#e8896d}
+.cmpNum{font-size:11.5px;color:var(--brown2);white-space:nowrap;text-align:right}
+.cmpNum b{font-weight:700}.cmpNum .plus{color:#c0503f}.cmpNum .minus{color:#4c7fc0}
 #cushPup{position:absolute;right:6px;bottom:0;width:250px;height:122px;background:center/contain no-repeat}
 #noteArea{position:relative}
 #note{position:absolute;left:4px;top:6px;width:290px;height:158px;background:#fffdf6;border:1px solid var(--line);border-radius:6px;
@@ -356,7 +366,7 @@ input.wide{width:100%;padding:10px 12px;border:1px solid #dcc9a8;border-radius:1
 </div>
 <div id="bot">
 <div class="card" id="goals">
-<span class="pill">하루 목표 <svg><use href="#i-heart"/></svg></span>
+<div class="pillrow"><span class="pill"><span id="cmpHead">예상 vs 실제</span> <svg><use href="#i-heart"/></svg></span><span class="legend"><span><i style="background:#e2d2b4"></i>예상</span><span><i style="background:var(--green)"></i>실제</span><span><i style="background:#e8896d"></i>넘침</span></span></div>
 <div id="goalList"></div>
 <div id="cushPup" role="img" aria-label="방석 위 강아지"></div>
 </div>
@@ -531,12 +541,23 @@ function renderLog(){
   });
 }
 function renderGoals(){
-  const list=$('goalList');list.replaceChildren();const day=seoul(),ch=S.goalChecks[day]||{};
-  S.goals.forEach((g,i)=>{
-    const on=!!ch[i],r=el('button','chk'+(on?' done':''),null,list);el('span','box'+(on?' on':''),null,r);el('span','tx',(i+1)+'. '+g,r);
-    r.onclick=()=>act(()=>req('pds_goal_checks',{method:'POST',prefer:'resolution=merge-duplicates',body:{day,goal_index:i,checked:!on}}));
+  const list=$('goalList');list.replaceChildren();
+  const [a,b]=curRange(),latest=x=>runsOf(x).reduce((m,r)=>r.started_at>m?r.started_at:m,'');
+  let ts=S.tasks.filter(x=>runsOf(x).some(r=>{const k=seoulDay(r.started_at);return k>=a&&k<=b})),head=rangeLabel('예상 vs 실제');
+  if(!ts.length){ts=S.tasks.filter(x=>runsOf(x).length);head='최근 예상 vs 실제'}
+  ts=ts.sort((x,y)=>latest(y).localeCompare(latest(x))).slice(0,4);
+  $('cmpHead').textContent=head.replace('오늘의 ','오늘 ');
+  if(!ts.length){el('div','empty',loaded?'실행 기록을 남기면 할 일마다\n예상 시간과 실제 걸린 시간이\n여기에 막대로 비교돼요.':'불러오는 중…',list).style.whiteSpace='pre-line';return}
+  const max=Math.max(1,...ts.map(x=>Math.max(Number(x.estimated_minutes),realMin(x))));
+  ts.forEach(x=>{
+    const est=Number(x.estimated_minutes),real=realMin(x),diff=real-est,row=el('div','cmpRow',null,list);
+    row.title=x.title+' · 예상 '+est+'분 · 실제 '+real+'분 · 차이 '+(diff>0?'+':'')+diff+'분';
+    el('span','cmpName',x.title,row);
+    const bars=el('div','bars',null,row);
+    el('div','bar',null,bars).style.width=(est/max*100)+'%';
+    const rb=el('div','bar real'+(real>est?' over':''),null,bars);rb.style.width=(real/max*100)+'%';
+    const n=el('span','cmpNum',null,row);n.append(est+'→'+real+'분 ');el('b',diff>0?'plus':diff<0?'minus':'',(diff>0?'+':'')+diff,n);
   });
-  if(!S.goals.length)el('div','empty','설정에서 하루 목표를 적어 보세요.',list);
 }
 function renderNote(){const k=focusDate(),ta=$('noteText');if(document.activeElement!==ta)ta.value=S.notes[k]||'';$('note').querySelector('.ttl').firstChild.textContent=(k===seoul()?'오늘의 한마디 ':kdate(k)+' 한마디 ')}
 function renderAll(){setTimeout(sprites);renderTop();renderCal();renderPlanList();renderLog();renderGoals();renderNote();if(dlg.open&&curView)openView(curView,true)}
@@ -769,8 +790,6 @@ function viewSettings(b){
   head(b,'i-gear','설정');
   el('h4','','반려견 정보',b);
   makeForm(b,[{k:'name',label:'이름',req:1,max:10},{k:'birth',label:'생일',type:'date',req:1}],v=>act(()=>req('pds_settings',{method:'POST',prefer:'resolution=merge-duplicates',body:{key:'pet',value:{name:v.name.trim(),birth:v.birth}}})),S.pet);
-  el('h4','','하루 목표 (매일 새로 체크해요 · 한 줄에 하나씩, 최대 3개)',b);
-  makeForm(b,[{k:'g',label:'목표',type:'textarea',full:1}],v=>act(()=>req('pds_settings',{method:'POST',prefer:'resolution=merge-duplicates',body:{key:'goals',value:v.g.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,3)}})),{g:S.goals.join('\n')});
   el('h4','','저장 상태',b);
   el('div','meta','저장 위치: 서버 데이터베이스(Supabase) · 계획 '+S.plans.length+'개 · 할 일 '+S.tasks.length+'개 · 실행 기록 '+S.runs.length+'개 · 돌아보기 '+S.reviews.length+'개',b);
   el('div','meta','로그인이 없어서 이 주소를 아는 사람은 누구나 보고 고칠 수 있어요. 잠그는 일은 과제 7에서 해요.',b);
@@ -788,6 +807,7 @@ function viewAlerts(b){
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const k=b.dataset.go;if(k==='home'){dlg.close();return}if(k==='plan')carryFrom=null;openView(k)});
 document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{seeScope={plan:'all',period:'all',group:t.dataset.see};openView('see')});
 $('week').onclick=()=>{seeScope={plan:'all',period:'week',group:'계획'};openView('see')};$('week').style.cursor='pointer';
+$('goals').onclick=()=>{seeScope={plan:'all',period:'all',group:'차이'};openView('see')};
 $('timeBox').onclick=()=>{seeScope={plan:'all',period:'all',group:'차이'};openView('see')};$('timeBox').style.cursor='pointer';
 $('addRun').onclick=$('pawBtn').onclick=()=>openView('do');
 $('bell').onclick=()=>openView('alerts');$('me').onclick=()=>openView('settings');
