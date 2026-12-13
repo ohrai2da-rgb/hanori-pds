@@ -333,6 +333,18 @@ function viewCalendar(b){
     if(rv){body.carried_review_id=rv.id;body.carried_improvement=rv.improvement}
     const err=await act(()=>req('pds_plans',{method:'POST',body}));if(!err)carryFrom=null;return err},{},'계획 저장');
   el('h4','','내 계획 ('+S.plans.length+')',b);
+  if(S.plans.length>1&&new Set(S.allTasks.map(t=>t.plan_id)).size>1){
+    const box=el('div','carry',null,b);el('b','','📦 할 일 한 계획으로 모으기',box);
+    el('div','','지금 있는 모든 할 일(모든 날짜)을 고른 계획 하나에 딸리게 옮겨요. 할 일에 붙은 체크·시간·막힌 이유 기록은 그대로 따라가고, 매일 반복 할 일도 이 계획으로 바뀌어요.',box);
+    const sel=el('select','',null,box);sel.dataset.fid='gather';S.plans.slice().reverse().forEach(p=>{el('option','',p.title+' (지금 할 일 '+S.tasks.filter(t=>t.plan_id===p.id).length+'개)',sel).value=p.id});
+    const go=el('button','btn s','이 계획으로 모두 옮기기',box),msg=el('div','msg','',box);go.type='button';go.style.alignSelf='flex-start';
+    go.onclick=async()=>{const pid=sel.value,pl=S.plans.find(x=>x.id===pid),n=S.allTasks.filter(t=>t.plan_id!==pid).length;
+      if(!n){msg.textContent='이미 모든 할 일이 「'+pl.title+'」에 있어요.';return}
+      if(!go.dataset.c){go.dataset.c=1;go.textContent='할 일 '+n+'개를 「'+pl.title+'」로 옮겨요 · 한 번 더 누르면 실행';return}
+      go.disabled=true;msg.textContent='옮기는 중…';
+      const err=await act(async()=>{await req('pds_tasks?plan_id=neq.'+pid,{method:'PATCH',body:{plan_id:pid}});
+        const r=routineOf();if(r)await req('pds_settings',{method:'POST',prefer:'resolution=merge-duplicates',body:{key:'pet',value:{...S.pet,routine:{...r,items:r.items.map(it=>({...it,plan_id:pid}))}}}})});
+      msg.textContent=err||'';go.disabled=false}}
   if(!S.plans.length&&loaded)el('div','empty','아직 계획이 없어요. 위에서 계획을 만들어 보세요.',b);
   S.plans.forEach(p=>{const it=el('div','item',null,b),l=el('div','',null,it),t=el('div','',p.title,l);el('span',priTag(p.priority),p.priority,t);
     el('div','meta','기간 '+p.start_date+' ~ '+p.end_date+' · 예상 '+hm(p.estimated_minutes)+' · 성공 기준: '+p.success_criteria,l);
