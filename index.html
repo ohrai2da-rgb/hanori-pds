@@ -371,7 +371,7 @@ function taskItem(b,t,today){
   const acts=el('div','acts',null,it),area=el('div','',null,it);
   completeBtn(t,el('button','btn s',d?'진행 중으로 되돌리기':'완료',acts));
   el('button','btn s','실행 기록 남기기',acts).onclick=()=>{area.replaceChildren();runForm(area,t)};
-  el('button','btn s','고치기',acts).onclick=()=>{area.replaceChildren();makeForm(area,taskFields(),v=>act(()=>req('pds_tasks?id=eq.'+t.id,{method:'PATCH',body:taskBody(v)})),t,'고친 내용 저장')};
+  el('button','btn s','고치기',acts).onclick=()=>{area.replaceChildren();makeForm(area,taskFields(),v=>editTask(t,v),t,'고친 내용 저장')};
   const del=el('button','btn s','지우기',acts);del.onclick=()=>{if(!del.dataset.c){del.dataset.c=1;del.textContent='한 번 더 누르면 지워요';return}
     act(()=>req('pds_tasks?id=eq.'+t.id,{method:'PATCH',body:{deleted_at:new Date().toISOString()}}))};
 }
@@ -441,7 +441,7 @@ function timePanel(p,t,day){
       if(!(m>=0))return '끝난 시각이 시작한 시각보다 앞설 수 없어요.';
       return act(()=>req('pds_runs',{method:'POST',body:{task_id:t.id,started_at:toServerTime(st),ended_at:toServerTime(en),memo:(v.memo||'').trim(),blocked_reason:(v.reason||'').trim()}}))},{},'시간 저장');
   const acts=el('div','acts',null,p),area=el('div','',null,p);
-  el('button','btn s','할 일 고치기',acts).onclick=()=>{area.replaceChildren();makeForm(area,taskFields(),v=>act(()=>req('pds_tasks?id=eq.'+t.id,{method:'PATCH',body:taskBody(v)})),t,'고친 내용 저장')};
+  el('button','btn s','할 일 고치기',acts).onclick=()=>{area.replaceChildren();makeForm(area,taskFields(),v=>editTask(t,v),t,'고친 내용 저장')};
   const del=el('button','btn s','지우기',acts);del.onclick=()=>{if(!del.dataset.c){del.dataset.c=1;del.textContent='한 번 더 누르면 지워요';return}
     openRow=null;act(()=>req('pds_tasks?id=eq.'+t.id,{method:'PATCH',body:{deleted_at:new Date().toISOString()}}))};
 }
@@ -486,6 +486,13 @@ function routineBox(b,open){
   el('div','meta','반복을 빼거나 그만해도 이미 만들어진 날짜별 할 일과 기록은 그대로 남아요.',det);
 }
 let routineOpen=false;
+/* 할 일 고치기: 매일 반복에 들어 있는 할 일이면 반복 목록도 같은 내용으로 바꿔서, 옛 이름의 할 일이 다시 생기지 않게 함 */
+function editTask(t,v){const body=taskBody(v);return act(async()=>{
+  await req('pds_tasks?id=eq.'+t.id,{method:'PATCH',body});
+  const r=routineOf();
+  if(r&&t.due_date>=seoul()&&r.items.some(it=>it.title===t.title)&&!(body.title!==t.title&&r.items.some(it=>it.title===body.title))){
+    const items=r.items.map(it=>it.title===t.title?{...it,title:body.title,priority:body.priority,tag:body.tag,estimated_minutes:body.estimated_minutes}:it);
+    await req('pds_settings',{method:'POST',prefer:'resolution=merge-duplicates',body:{key:'pet',value:{...S.pet,routine:{...r,items}}}})}})}
 function viewDo(b){
   ensureRoutine();
   todoBoard(b,seoul());
