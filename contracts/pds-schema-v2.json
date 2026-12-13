@@ -89,7 +89,7 @@
     },
     "pds_daily_notes": { "description": "오늘의 한마디", "columns": { "day": "date, 기본키", "note": "text 0~200자", "updated_at": "timestamptz" } },
     "pds_goal_checks": { "description": "하루 목표 체크", "columns": { "day": "date", "goal_index": "integer 0~2", "checked": "boolean" }, "primary_key": ["day", "goal_index"] },
-    "pds_settings": { "description": "반려견 정보(pet)와 하루 목표 문장(goals)", "columns": { "key": "'pet' | 'goals', 기본키", "value": "jsonb", "updated_at": "timestamptz" } }
+    "pds_settings": { "description": "반려견 정보(pet)와 하루 목표 문장(goals)", "columns": { "key": "'pet' | 'goals', 기본키", "value": "jsonb", "updated_at": "timestamptz" }, "pet_value": { "name": "이름(문자)", "birth": "생일 YYYY-MM-DD", "gender": "6-A: '남아' | '여아' | ''", "breed": "6-A: 견종(문자)", "personality": "6-A: 성격(한 줄 문자)", "hideYear": "6-A: true면 생일에 연도를 보이지 않음", "slogan": "6-A 이전 소개 문구(지금은 화면에 안 씀)", "routine": "6-A 매일 반복 할 일: { from: 시작일 YYYY-MM-DD, until: 마지막 날 YYYY-MM-DD(서울 날짜), items: [{ plan_id, title, priority, tag, estimated_minutes(분) }] } — 사이트를 열 때 서울 날짜 기준 오늘(from~until)에 같은 제목의 할 일이 없으면(지운 것 포함) pds_tasks에 새로 만듦" } }
   },
   "relations": [
     "pds_plans 1 — N pds_plan_revisions",
