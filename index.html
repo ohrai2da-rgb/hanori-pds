@@ -217,7 +217,7 @@ body.locked .shell,body.locked .studio,body.locked #modal{visibility:hidden}
    - 서버(데이터베이스)는 요청마다 토큰의 사용자와 세션이 살아 있는지 확인하고, 내 기록만 돌려줌. */
 const SB_URL='https://vydmrsibbsxlsenjjkdf.supabase.co';
 const SB_KEY='sb_publishable_psdMfGeG7antiJO4qykknA_5axBm-qj'; // 공개용 키(브라우저에 두는 용도). 비밀키 아님.
-const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}});
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'implicit'}});
 let SESSION=null;
 /* 시작할 때 저장된 로그인 정보에서 사용자 id만 바로 읽어, 이 브라우저 안 사진·미니공원 저장 칸을 사람마다 나눔 */
 const AUTH_UID=(()=>{try{const v=JSON.parse(localStorage.getItem('sb-vydmrsibbsxlsenjjkdf-auth-token')||'null');return v&&v.user&&v.user.id||''}catch{return ''}})();
@@ -242,13 +242,13 @@ async function doAuth(e){
   }
   btn.disabled=true;msg.textContent=m==='signup'?'가입하는 중…':'로그인하는 중…';
   try{
-    const {data,error}=m==='signup'?await sb.auth.signUp({email,password:pw}):await sb.auth.signInWithPassword({email,password:pw});
+    const {data,error}=m==='signup'?await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin}}):await sb.auth.signInWithPassword({email,password:pw});
     if(error){
       const code=(error.code||'')+' '+(error.message||'');
-      if(m==='signup')msg.textContent=/already|exists|registered/i.test(code)?'이미 가입된 이메일이에요. 로그인해 주세요.':/password/i.test(code)?'비밀번호가 너무 쉬워요. 더 길고 어렵게 정해 주세요.':/email/i.test(code)?'이메일 주소를 다시 확인해 주세요.':'가입하지 못했어요. 잠시 뒤 다시 해 주세요.';
-      else msg.textContent=/rate|many/i.test(code)?'시도가 너무 많아요. 잠시 뒤 다시 해 주세요.':'이메일 또는 비밀번호가 맞지 않아요.'; // 없는 이메일·틀린 비밀번호 모두 같은 문구
+      if(m==='signup')msg.textContent=/rate|many|seconds/i.test(code)?'가입 시도가 너무 많아요. 잠시 뒤 다시 해 주세요.':/already|exists|registered/i.test(code)?'이미 가입된 이메일이에요. 로그인해 주세요.':/password/i.test(code)?'비밀번호가 너무 쉬워요. 더 길고 어렵게 정해 주세요.':/email/i.test(code)?'이메일 주소를 다시 확인해 주세요.':'가입하지 못했어요. 잠시 뒤 다시 해 주세요.';
+      else msg.textContent=/not.confirmed/i.test(code)?'메일 확인이 아직 안 됐어요. 메일함의 확인 링크를 누른 뒤 다시 로그인해 주세요.':/rate|many/i.test(code)?'시도가 너무 많아요. 잠시 뒤 다시 해 주세요.':'이메일 또는 비밀번호가 맞지 않아요.'; // 없는 이메일·틀린 비밀번호 모두 같은 문구
       btn.disabled=false;return}
-    if(!data.session){msg.textContent='가입은 됐지만 바로 로그인되지 않았어요. 로그인 탭에서 다시 로그인해 주세요.';btn.disabled=false;return}
+    if(!data.session){setAuthMode('login');authEl('authEmail').value=email;msg.className='auth-msg ok';msg.textContent='가입 신청이 됐어요. 메일함에 온 확인 메일의 링크를 누른 뒤(링크를 누르고 열리지 않는 화면이 나와도 괜찮아요) 여기서 로그인해 주세요.';btn.disabled=false;return}
     location.reload(); // 내 계정의 기록·사진 칸으로 새로 시작
   }catch(err){msg.textContent='서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.';btn.disabled=false}
   finally{authEl('authPw').value='';authEl('authPw2').value=''}
