@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Paw Garden · 접근 차단 시험</title>
+<style>
+body{font:14px/1.55 Arial,'Malgun Gothic',sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#173b59;background:#f3fbff}
+h1{font-size:22px;margin:0 0 6px;color:#0b6bb4}
+.box{background:#fff;border:1px solid #bfe0f3;border-radius:14px;padding:14px 16px;margin:12px 0}
+input{padding:8px 10px;border:1px solid #a9cfe6;border-radius:8px;font-size:14px;width:260px}
+button{padding:9px 16px;border:0;border-radius:20px;background:#1399e7;color:#fff;font-weight:bold;cursor:pointer;margin:4px 6px 4px 0}
+button:disabled{opacity:.5}
+pre{white-space:pre-wrap;word-break:break-all;background:#0f2233;color:#e6f3ff;border-radius:12px;padding:14px;font:12px/1.5 Consolas,monospace;min-height:120px}
+.ok{color:#2f7a3a}.bad{color:#c0392b}
+small{color:#5b7a92}
+</style></head><body>
+<h1>Paw Garden · 접근 차단 시험 (과제 7 근거 기록)</h1>
+<div class="box">
+<p>시험용 계정 A(<b>pds.check.a@example.com</b>)와 B(<b>pds.check.b@example.com</b>)로 실제 서버(Supabase)에 요청을 보내고, 요청과 응답을 그대로 적습니다.
+토큰은 앞 5글자만 남기고 가리며(예: eyJhb…생략), 비밀번호는 ****로 적습니다. 진짜 계정은 쓰지 않습니다.</p>
+<p><label>시험용 비밀번호 <input id="pw" type="password" autocomplete="off"></label></p>
+<button id="run">시험 시작</button><button id="copy" disabled>결과 복사</button><button id="dl" disabled>결과 파일로 받기</button>
+<div><small>시험마다 A·B 계정에 시험 자료(계획 1개·할 일 1개)가 새로 생깁니다. 진짜 계정의 기록은 건드리지 않습니다.</small></div>
+</div>
+<pre id="out">비밀번호를 넣고 「시험 시작」을 눌러 주세요.</pre>
+<script>
+const URL0='https://vydmrsibbsxlsenjjkdf.supabase.co',KEY='sb_publishable_psdMfGeG7antiJO4qykknA_5axBm-qj';
+const A='pds.check.a@example.com',B='pds.check.b@example.com';
+const out=document.getElementById('out');let LOG=[],pass=0,fail=0,TOKENS=[];
+const mask=t=>t?String(t).slice(0,5)+'…생략':'(없음)';
+function scrub(s){s=String(s);TOKENS.forEach(t=>{if(t)s=s.split(t).join(mask(t))});return s.replace(/("(?:access_token|refresh_token|token|provider_token)"\s*:\s*")([^"]{6})[^"]*"/g,'$1$2…생략"')}
+const short=id=>id?String(id).slice(0,8)+'…':'-';
+function w(s){LOG.push(s);out.textContent=LOG.join('\n')}
+async function call(label,method,path,{tok,body,headers={},anonOnly}={}){
+  const h={apikey:KEY,'Content-Type':'application/json',...headers};if(tok)h.Authorization='Bearer '+tok;
+  const r=await fetch(URL0+path,{method,headers:h,body:body!=null?JSON.stringify(body):undefined});
+  let txt=await r.text();let j=null;try{j=JSON.parse(txt)}catch{}
+  const hs=Object.keys(h).filter(k=>k!=='apikey'&&k!=='Content-Type').map(k=>k+': '+(k==='Authorization'?'Bearer '+mask(tok):h[k])).join(', ');
+  const bshow=body!=null?JSON.stringify(body).replace(/"password":"[^"]*"/g,'"password":"****"'):'';
+  w('  요청: '+method+' '+path+(hs?'  ['+hs+']':'')+(bshow?'  본문 '+scrub(bshow):''));
+  w('  응답: HTTP '+r.status+'  '+scrub(txt).slice(0,260));
+  return {status:r.status,j,txt};
+}
+function judge(name,cond,why){cond?pass++:fail++;w('  판정: '+(cond?'통과':'실패')+' — '+name+(why?' ('+why+')':''))}
+const step=t=>w('\n['+t+']');
+async function login(email,pw){const r=await fetch(URL0+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});const j=await r.json().catch(()=>({}));if(j.access_token)TOKENS.push(j.access_token,j.refresh_token);return {status:r.status,j}}
+function claims(t){try{return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch{return {}}}
+async function listMine(tok){const r=await fetch(URL0+'/rest/v1/pds_tasks?select=id,user_id,title',{headers:{apikey:KEY,Authorization:'Bearer '+tok}});return r.ok?r.json():[]}
+document.getElementById('run').onclick=async()=>{
+  const pw=document.getElementById('pw').value;if(!pw){out.textContent='시험용 비밀번호를 넣어 주세요.';return}
+  LOG=[];pass=0;fail=0;TOKENS=[];document.getElementById('run').disabled=true;
+  const now=new Date();w('Paw Garden 접근 차단 시험 기록 · 실행 시각 '+now.toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' (Asia/Seoul)');
+  w('대상 서버: '+URL0+' (Supabase Auth + PostgREST) · 사이트: '+location.origin);
+  try{
+  step('1. 두 계정 로그인 (같은 시험용 비밀번호)');
+  let la=await login(A,pw),lb=await login(B,pw);
+  w('  요청: POST /auth/v1/token?grant_type=password  본문 {"email":"'+A+'","password":"****"}');w('  응답: HTTP '+la.status+'  access_token '+mask(la.j.access_token)+', 사용자 '+short(la.j.user&&la.j.user.id));
+  w('  요청: POST /auth/v1/token?grant_type=password  본문 {"email":"'+B+'","password":"****"}');w('  응답: HTTP '+lb.status+'  access_token '+mask(lb.j.access_token)+', 사용자 '+short(lb.j.user&&lb.j.user.id));
+  judge('A·B 로그인 성공',la.status===200&&lb.status===200);if(la.status!==200||lb.status!==200){w('비밀번호를 확인해 주세요. 시험을 멈춥니다.');return}
+  let TA=la.j.access_token,TB=lb.j.access_token;const UA=la.j.user.id,UB=lb.j.user.id;
+  const ca=claims(TA);w('  토큰 정보(A): 발급 '+new Date(ca.iat*1000).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul'})+', 만료 '+new Date(ca.exp*1000).toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul'})+' → 유효 기간 '+Math.round((ca.exp-ca.iat)/60)+'분, 세션 '+short(ca.session_id));
+  step('2. 각 계정에 자료 넣기');
+  const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
+  const pa=await call('A 계획','POST','/rest/v1/pds_plans',{tok:TA,headers:{Prefer:'return=representation'},body:{title:'A 시험 계획',start_date:day,end_date:day,priority:'보통',success_criteria:'차단 시험',estimated_minutes:10}});
+  const ta=await call('A 할 일','POST','/rest/v1/pds_tasks',{tok:TA,headers:{Prefer:'return=representation'},body:{plan_id:pa.j[0].id,title:'A의 할 일',due_date:day,priority:'보통',estimated_minutes:10}});
+  const pb=await call('B 계획','POST','/rest/v1/pds_plans',{tok:TB,headers:{Prefer:'return=representation'},body:{title:'B 시험 계획',start_date:day,end_date:day,priority:'보통',success_criteria:'차단 시험',estimated_minutes:10}});
+  const tb=await call('B 할 일','POST','/rest/v1/pds_tasks',{tok:TB,headers:{Prefer:'return=representation'},body:{plan_id:pb.j[0].id,title:'B의 할 일',due_date:day,priority:'보통',estimated_minutes:10}});
+  judge('A·B 각각 계획 1개·할 일 1개 저장',[pa,ta,pb,tb].every(x=>x.status===201));
+  const IA=ta.j[0].id,IB=tb.j[0].id;w('  A의 할 일 id '+short(IA)+' / B의 할 일 id '+short(IB));
+  const beforeA=(await listMine(TA)).length,beforeB=(await listMine(TB)).length;w('  거절 시험 전 할 일 수: A '+beforeA+'건, B '+beforeB+'건');
+  step('3. 성공 기준: 내 자료는 열린다');
+  let r=await call('','POST','/rest/v1/rpc/pds_get_task',{tok:TA,body:{p_id:IA}});judge('A가 자기 할 일 읽기 → 200',r.status===200);
+  for(const [who,tok,victim,vid] of [['A','TA','B',IB],['B','TB','A',IA]]){
+    const T=tok==='TA'?TA:TB;
+    step('4-'+who+'. '+who+' 계정으로 '+victim+'의 자료 읽기·고치기·지우기');
+    r=await call('','POST','/rest/v1/rpc/pds_get_task',{tok:T,body:{p_id:vid}});judge(who+'→'+victim+' 읽기 거절',r.status===404,'존재 자체를 감추는 404');
+    r=await call('','POST','/rest/v1/rpc/pds_update_task',{tok:T,body:{p_id:vid,p_title:'바꿔치기',p_due_date:day,p_priority:'높음',p_tag:'',p_estimated_minutes:1}});judge(who+'→'+victim+' 고치기 거절',r.status===404);
+    r=await call('','POST','/rest/v1/rpc/pds_delete_task',{tok:T,body:{p_id:vid}});judge(who+'→'+victim+' 지우기 거절',r.status===404);
+    r=await call('','PATCH','/rest/v1/pds_tasks?id=eq.'+vid,{tok:T,body:{title:'바꿔치기'}});judge(who+'→'+victim+' 표를 직접 고치기 거절',r.status===403||r.status===401||r.status===404);
+    r=await call('','DELETE','/rest/v1/pds_tasks?id=eq.'+vid,{tok:T});judge(who+'→'+victim+' 표를 직접 지우기 거절',r.status===403||r.status===401||r.status===404);
+  }
+  step('5. 주소·헤더·본문에 다른 계정을 적어 보내기 (A가 B 행세)');
+  r=await call('','GET','/rest/v1/pds_tasks?select=id,user_id,title&user_id=eq.'+UB,{tok:TA,headers:{'X-User-Id':UB}});
+  judge('주소·헤더에 B를 적어도 B 자료 안 나옴',r.status===200&&Array.isArray(r.j)&&r.j.length===0,'빈 목록');
+  r=await call('','POST','/rest/v1/pds_tasks',{tok:TA,body:{user_id:UB,plan_id:pb.j[0].id,title:'B 계획에 끼워넣기',due_date:day,priority:'보통',estimated_minutes:1}});judge('본문에 B의 user_id·계획을 적은 저장 거절',r.status===403);
+  r=await call('','POST','/rest/v1/pds_plans',{tok:TA,body:{user_id:UB,title:'B 이름으로 만들기',start_date:day,end_date:day,priority:'보통',success_criteria:'x',estimated_minutes:1}});judge('본문에 B의 user_id를 적은 계획 저장 거절',r.status===403);
+  step('6. 목록 응답에 다른 계정 자료가 섞이는지');
+  r=await call('','GET','/rest/v1/pds_tasks?select=id,user_id',{tok:TA});const others=(r.j||[]).filter(x=>x.user_id!==UA).length;
+  w('  A 목록 '+(r.j||[]).length+'건 중 A가 아닌 user_id: '+others+'건');judge('A 목록에 남의 자료 0건',r.status===200&&others===0);
+  r=await call('','GET','/rest/v1/pds_tasks?select=id,user_id',{tok:TB});const others2=(r.j||[]).filter(x=>x.user_id!==UB).length;
+  w('  B 목록 '+(r.j||[]).length+'건 중 B가 아닌 user_id: '+others2+'건');judge('B 목록에 남의 자료 0건',r.status===200&&others2===0);
+  step('7. 거절 앞뒤 자료 수 비교');
+  const afterA=await listMine(TA),afterB=await listMine(TB);
+  const tA=afterA.find(x=>x.id===IA),tB=afterB.find(x=>x.id===IB);
+  w('  A: 전 '+beforeA+'건 → 후 '+afterA.length+'건, A의 할 일 제목 「'+(tA&&tA.title)+'」');w('  B: 전 '+beforeB+'건 → 후 '+afterB.length+'건, B의 할 일 제목 「'+(tB&&tB.title)+'」');
+  judge('거절 뒤 자료 수·내용 그대로, 새로 생긴 자료 없음',afterA.length===beforeA&&afterB.length===beforeB&&tA&&tA.title==='A의 할 일'&&tB&&tB.title==='B의 할 일');
+  step('8. 로그인하지 않고 직접 요청');
+  r=await call('','GET','/rest/v1/pds_tasks?select=*',{});judge('로그인 없이 목록 거절',r.status===401);
+  r=await call('','POST','/rest/v1/rpc/pds_get_task',{body:{p_id:IA}});judge('로그인 없이 한 건 읽기 거절',r.status===401);
+  step('9. 로그아웃 뒤 같은 토큰으로 다시 요청 (A)');
+  r=await call('','GET','/rest/v1/pds_tasks?select=id&limit=1',{tok:TA});judge('로그아웃 전: 같은 주소 성공',r.status===200);
+  r=await call('','POST','/auth/v1/logout?scope=local',{tok:TA});judge('로그아웃 요청 처리',r.status===204);
+  r=await call('','GET','/rest/v1/pds_tasks?select=id&limit=1',{tok:TA});judge('로그아웃 뒤: 같은 주소·같은 토큰 거절',r.status===401);
+  step('10. 비밀번호를 바꾸면 다른 기기의 이전 토큰도 거절 (B)');
+  const l1=await login(B,pw),l2=await login(B,pw);w('  B로 두 번 로그인(기기1 토큰 '+mask(l1.j.access_token)+', 기기2 토큰 '+mask(l2.j.access_token)+')');
+  r=await call('','GET','/rest/v1/pds_tasks?select=id&limit=1',{tok:l1.j.access_token});judge('바꾸기 전: 기기1 토큰 성공',r.status===200);
+  r=await call('','PUT','/auth/v1/user',{tok:l2.j.access_token,body:{password:pw+'-new'}});judge('기기2에서 비밀번호 변경',r.status===200);
+  r=await call('','POST','/auth/v1/logout?scope=global',{tok:l2.j.access_token});judge('변경 직후 모든 세션 끊기(앱이 하는 동작)',r.status===204);
+  r=await call('','GET','/rest/v1/pds_tasks?select=id&limit=1',{tok:l1.j.access_token});judge('바꾼 뒤: 기기1의 이전 토큰 거절',r.status===401);
+  const old=await login(B,pw);w('  요청: POST /auth/v1/token?grant_type=password (B, 옛 비밀번호 ****)');w('  응답: HTTP '+old.status+'  '+scrub(JSON.stringify(old.j)).slice(0,160));judge('옛 비밀번호 로그인 거절',old.status===400);
+  const nw=await login(B,pw+'-new');if(nw.j.access_token){await fetch(URL0+'/auth/v1/user',{method:'PUT',headers:{apikey:KEY,'Content-Type':'application/json',Authorization:'Bearer '+nw.j.access_token},body:JSON.stringify({password:pw})});await fetch(URL0+'/auth/v1/logout?scope=global',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+nw.j.access_token}});w('  (시험 뒤 B의 비밀번호를 원래 시험용 비밀번호로 되돌림)')}
+  step('11. 남아 있는 세션 정리');
+  await fetch(URL0+'/auth/v1/logout?scope=global',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+TB}});w('  B 첫 로그인 세션도 로그아웃');
+  }catch(e){w('\n오류: '+e.message);fail++}
+  w('\n결과: 통과 '+pass+'개 / 실패 '+fail+'개');
+  document.getElementById('run').disabled=false;document.getElementById('copy').disabled=false;document.getElementById('dl').disabled=false;
+  document.getElementById('pw').value='';
+};
+document.getElementById('copy').onclick=async()=>{try{await navigator.clipboard.writeText(LOG.join('\n'));document.getElementById('copy').textContent='복사됨!'}catch{alert('복사가 안 되면 결과 칸을 길게 눌러 전체 선택 후 복사해 주세요.')}};
+document.getElementById('dl').onclick=()=>{const b=new Blob([LOG.join('\n')],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='paw-garden-block-test.txt';a.click()};
+</script>
+</body></html>
