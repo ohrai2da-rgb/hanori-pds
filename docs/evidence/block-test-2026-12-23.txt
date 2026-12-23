@@ -1,0 +1,138 @@
+Paw Garden · 접근 차단 시험 (과제 7 근거 기록)
+시험용 계정 A(pds.check.a@example.com)와 B(pds.check.b@example.com)로 실제 서버(Supabase)에 요청을 보내고, 요청과 응답을 그대로 적습니다. 토큰은 앞 5글자만 남기고 가리며(예: eyJhb…생략), 비밀번호는 ****로 적습니다. 진짜 계정은 쓰지 않습니다.
+
+시험용 비밀번호 
+
+시험 시작결과 복사결과 파일로 받기
+시험마다 A·B 계정에 시험 자료(계획 1개·할 일 1개)가 새로 생깁니다. 진짜 계정의 기록은 건드리지 않습니다.
+Paw Garden 접근 차단 시험 기록 · 실행 시각 2026. 12. 23. 오후 10:34:11 (Asia/Seoul)
+대상 서버: https://vydmrsibbsxlsenjjkdf.supabase.co (Supabase Auth + PostgREST) · 사이트: https://hanori-pds.vercel.app
+
+[1. 두 계정 로그인 (같은 시험용 비밀번호)]
+  요청: POST /auth/v1/token?grant_type=password  본문 {"email":"pds.check.a@example.com","password":"****"}
+  응답: HTTP 200  access_token eyJhb…생략, 사용자 d0374f51…
+  요청: POST /auth/v1/token?grant_type=password  본문 {"email":"pds.check.b@example.com","password":"****"}
+  응답: HTTP 200  access_token eyJhb…생략, 사용자 8ee57f30…
+  판정: 통과 — A·B 로그인 성공
+  토큰 정보(A): 발급 오후 10:34:13, 만료 오후 11:34:13 → 유효 기간 60분, 세션 c6effaf4…
+
+[2. 각 계정에 자료 넣기]
+  요청: POST /rest/v1/pds_plans  [Prefer: return=representation, Authorization: Bearer eyJhb…생략]  본문 {"title":"A 시험 계획","start_date":"2026-12-23","end_date":"2026-12-23","priority":"보통","success_criteria":"차단 시험","estimated_minutes":10}
+  응답: HTTP 201  [{"id":"34228c04-4011-464e-846b-4d5b9009b589","title":"A 시험 계획","start_date":"2026-12-23","end_date":"2026-12-23","priority":"보통","success_criteria":"차단 시험","estimated_minutes":10,"carried_review_id":null,"carried_improvement":null,"created_at":"2026-12-23T13:
+  요청: POST /rest/v1/pds_tasks  [Prefer: return=representation, Authorization: Bearer eyJhb…생략]  본문 {"plan_id":"34228c04-4011-464e-846b-4d5b9009b589","title":"A의 할 일","due_date":"2026-12-23","priority":"보통","estimated_minutes":10}
+  응답: HTTP 201  [{"id":"8d3e12ed-134f-46f6-992f-9b7197743a91","plan_id":"34228c04-4011-464e-846b-4d5b9009b589","title":"A의 할 일","due_date":"2026-12-23","priority":"보통","tag":"","estimated_minutes":10,"deleted_at":null,"created_at":"2026-12-23T13:34:15.71982+00:00","updated_at
+  요청: POST /rest/v1/pds_plans  [Prefer: return=representation, Authorization: Bearer eyJhb…생략]  본문 {"title":"B 시험 계획","start_date":"2026-12-23","end_date":"2026-12-23","priority":"보통","success_criteria":"차단 시험","estimated_minutes":10}
+  응답: HTTP 201  [{"id":"75266b32-403c-4211-b897-ab2771d308e3","title":"B 시험 계획","start_date":"2026-12-23","end_date":"2026-12-23","priority":"보통","success_criteria":"차단 시험","estimated_minutes":10,"carried_review_id":null,"carried_improvement":null,"created_at":"2026-12-23T13:
+  요청: POST /rest/v1/pds_tasks  [Prefer: return=representation, Authorization: Bearer eyJhb…생략]  본문 {"plan_id":"75266b32-403c-4211-b897-ab2771d308e3","title":"B의 할 일","due_date":"2026-12-23","priority":"보통","estimated_minutes":10}
+  응답: HTTP 201  [{"id":"ae13228d-ef91-428d-8653-d778118a47d6","plan_id":"75266b32-403c-4211-b897-ab2771d308e3","title":"B의 할 일","due_date":"2026-12-23","priority":"보통","tag":"","estimated_minutes":10,"deleted_at":null,"created_at":"2026-12-23T13:34:16.181135+00:00","updated_a
+  판정: 통과 — A·B 각각 계획 1개·할 일 1개 저장
+  A의 할 일 id 8d3e12ed… / B의 할 일 id ae13228d…
+  거절 시험 전 할 일 수: A 1건, B 1건
+
+[3. 성공 기준: 내 자료는 열린다]
+  요청: POST /rest/v1/rpc/pds_get_task  [Authorization: Bearer eyJhb…생략]  본문 {"p_id":"8d3e12ed-134f-46f6-992f-9b7197743a91"}
+  응답: HTTP 200  {"id":"8d3e12ed-134f-46f6-992f-9b7197743a91","plan_id":"34228c04-4011-464e-846b-4d5b9009b589","title":"A의 할 일","due_date":"2026-12-23","priority":"보통","tag":"","estimated_minutes":10,"deleted_at":null,"created_at":"2026-12-23T13:34:15.71982+00:00","updated_at"
+  판정: 통과 — A가 자기 할 일 읽기 → 200
+
+[4-A. A 계정으로 B의 자료 읽기·고치기·지우기]
+  요청: POST /rest/v1/rpc/pds_get_task  [Authorization: Bearer eyJhb…생략]  본문 {"p_id":"ae13228d-ef91-428d-8653-d778118a47d6"}
+  응답: HTTP 404  {"code":"PT404","details":null,"hint":null,"message":"할 일을 찾을 수 없습니다"}
+  판정: 통과 — A→B 읽기 거절 (존재 자체를 감추는 404)
+  요청: POST /rest/v1/rpc/pds_update_task  [Authorization: Bearer eyJhb…생략]  본문 {"p_id":"ae13228d-ef91-428d-8653-d778118a47d6","p_title":"바꿔치기","p_due_date":"2026-12-23","p_priority":"높음","p_tag":"","p_estimated_minutes":1}
+  응답: HTTP 404  {"code":"PT404","details":null,"hint":null,"message":"할 일을 찾을 수 없습니다"}
+  판정: 통과 — A→B 고치기 거절
+  요청: POST /rest/v1/rpc/pds_delete_task  [Authorization: Bearer eyJhb…생략]  본문 {"p_id":"ae13228d-ef91-428d-8653-d778118a47d6"}
+  응답: HTTP 404  {"code":"PT404","details":null,"hint":null,"message":"할 일을 찾을 수 없습니다"}
+  판정: 통과 — A→B 지우기 거절
+  요청: PATCH /rest/v1/pds_tasks?id=eq.ae13228d-ef91-428d-8653-d778118a47d6  [Authorization: Bearer eyJhb…생략]  본문 {"title":"바꿔치기"}
+  응답: HTTP 403  {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT UPDATE ON public.pds_tasks TO authenticated;","message":"permission denied for table pds_tasks"}
+  판정: 통과 — A→B 표를 직접 고치기 거절
+  요청: DELETE /rest/v1/pds_tasks?id=eq.ae13228d-ef91-428d-8653-d778118a47d6  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 403  {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT DELETE ON public.pds_tasks TO authenticated;","message":"permission denied for table pds_tasks"}
+  판정: 통과 — A→B 표를 직접 지우기 거절
+
+[4-B. B 계정으로 A의 자료 읽기·고치기·지우기]
+  요청: POST /rest/v1/rpc/pds_get_task  [Authorization: Bearer eyJhb…생략]  본문 {"p_id":"8d3e12ed-134f-46f6-992f-9b7197743a91"}
+  응답: HTTP 404  {"code":"PT404","details":null,"hint":null,"message":"할 일을 찾을 수 없습니다"}
+  판정: 통과 — B→A 읽기 거절 (존재 자체를 감추는 404)
+  요청: POST /rest/v1/rpc/pds_update_task  [Authorization: Bearer eyJhb…생략]  본문 {"p_id":"8d3e12ed-134f-46f6-992f-9b7197743a91","p_title":"바꿔치기","p_due_date":"2026-12-23","p_priority":"높음","p_tag":"","p_estimated_minutes":1}
+  응답: HTTP 404  {"code":"PT404","details":null,"hint":null,"message":"할 일을 찾을 수 없습니다"}
+  판정: 통과 — B→A 고치기 거절
+  요청: POST /rest/v1/rpc/pds_delete_task  [Authorization: Bearer eyJhb…생략]  본문 {"p_id":"8d3e12ed-134f-46f6-992f-9b7197743a91"}
+  응답: HTTP 404  {"code":"PT404","details":null,"hint":null,"message":"할 일을 찾을 수 없습니다"}
+  판정: 통과 — B→A 지우기 거절
+  요청: PATCH /rest/v1/pds_tasks?id=eq.8d3e12ed-134f-46f6-992f-9b7197743a91  [Authorization: Bearer eyJhb…생략]  본문 {"title":"바꿔치기"}
+  응답: HTTP 403  {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT UPDATE ON public.pds_tasks TO authenticated;","message":"permission denied for table pds_tasks"}
+  판정: 통과 — B→A 표를 직접 고치기 거절
+  요청: DELETE /rest/v1/pds_tasks?id=eq.8d3e12ed-134f-46f6-992f-9b7197743a91  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 403  {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT DELETE ON public.pds_tasks TO authenticated;","message":"permission denied for table pds_tasks"}
+  판정: 통과 — B→A 표를 직접 지우기 거절
+
+[5. 주소·헤더·본문에 다른 계정을 적어 보내기 (A가 B 행세)]
+  요청: GET /rest/v1/pds_tasks?select=id,user_id,title&user_id=eq.8ee57f30-1c7d-4c6b-8574-b614b6083da9  [X-User-Id: 8ee57f30-1c7d-4c6b-8574-b614b6083da9, Authorization: Bearer eyJhb…생략]
+  응답: HTTP 200  []
+  판정: 통과 — 주소·헤더에 B를 적어도 B 자료 안 나옴 (빈 목록)
+  요청: POST /rest/v1/pds_tasks  [Authorization: Bearer eyJhb…생략]  본문 {"user_id":"8ee57f30-1c7d-4c6b-8574-b614b6083da9","plan_id":"75266b32-403c-4211-b897-ab2771d308e3","title":"B 계획에 끼워넣기","due_date":"2026-12-23","priority":"보통","estimated_minutes":1}
+  응답: HTTP 403  {"code":"42501","details":null,"hint":null,"message":"new row violates row-level security policy for table \"pds_tasks\""}
+  판정: 통과 — 본문에 B의 user_id·계획을 적은 저장 거절
+  요청: POST /rest/v1/pds_plans  [Authorization: Bearer eyJhb…생략]  본문 {"user_id":"8ee57f30-1c7d-4c6b-8574-b614b6083da9","title":"B 이름으로 만들기","start_date":"2026-12-23","end_date":"2026-12-23","priority":"보통","success_criteria":"x","estimated_minutes":1}
+  응답: HTTP 403  {"code":"42501","details":null,"hint":null,"message":"new row violates row-level security policy for table \"pds_plans\""}
+  판정: 통과 — 본문에 B의 user_id를 적은 계획 저장 거절
+
+[6. 목록 응답에 다른 계정 자료가 섞이는지]
+  요청: GET /rest/v1/pds_tasks?select=id,user_id  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 200  [{"id":"8d3e12ed-134f-46f6-992f-9b7197743a91","user_id":"d0374f51-4764-4a7a-ac2d-f16df86e393d"}]
+  A 목록 1건 중 A가 아닌 user_id: 0건
+  판정: 통과 — A 목록에 남의 자료 0건
+  요청: GET /rest/v1/pds_tasks?select=id,user_id  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 200  [{"id":"ae13228d-ef91-428d-8653-d778118a47d6","user_id":"8ee57f30-1c7d-4c6b-8574-b614b6083da9"}]
+  B 목록 1건 중 B가 아닌 user_id: 0건
+  판정: 통과 — B 목록에 남의 자료 0건
+
+[7. 거절 앞뒤 자료 수 비교]
+  A: 전 1건 → 후 1건, A의 할 일 제목 「A의 할 일」
+  B: 전 1건 → 후 1건, B의 할 일 제목 「B의 할 일」
+  판정: 통과 — 거절 뒤 자료 수·내용 그대로, 새로 생긴 자료 없음
+
+[8. 로그인하지 않고 직접 요청]
+  요청: GET /rest/v1/pds_tasks?select=*
+  응답: HTTP 401  {"code":"42501","details":null,"hint":"Grant the required privileges to the current role with: GRANT SELECT ON public.pds_tasks TO anon;","message":"permission denied for table pds_tasks"}
+  판정: 통과 — 로그인 없이 목록 거절
+  요청: POST /rest/v1/rpc/pds_get_task  본문 {"p_id":"8d3e12ed-134f-46f6-992f-9b7197743a91"}
+  응답: HTTP 401  {"code":"42501","details":null,"hint":null,"message":"permission denied for function pds_get_task"}
+  판정: 통과 — 로그인 없이 한 건 읽기 거절
+
+[9. 로그아웃 뒤 같은 토큰으로 다시 요청 (A)]
+  요청: GET /rest/v1/pds_tasks?select=id&limit=1  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 200  [{"id":"8d3e12ed-134f-46f6-992f-9b7197743a91"}]
+  판정: 통과 — 로그아웃 전: 같은 주소 성공
+  요청: POST /auth/v1/logout?scope=local  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 204  
+  판정: 통과 — 로그아웃 요청 처리
+  요청: GET /rest/v1/pds_tasks?select=id&limit=1  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 401  {"code":"PT401","details":null,"hint":null,"message":"로그아웃되었거나 끝난 세션입니다. 다시 로그인해 주세요"}
+  판정: 통과 — 로그아웃 뒤: 같은 주소·같은 토큰 거절
+
+[10. 비밀번호를 바꾸면 다른 기기의 이전 토큰도 거절 (B)]
+  B로 두 번 로그인(기기1 토큰 eyJhb…생략, 기기2 토큰 eyJhb…생략)
+  요청: GET /rest/v1/pds_tasks?select=id&limit=1  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 200  [{"id":"ae13228d-ef91-428d-8653-d778118a47d6"}]
+  판정: 통과 — 바꾸기 전: 기기1 토큰 성공
+  요청: PUT /auth/v1/user  [Authorization: Bearer eyJhb…생략]  본문 {"password":"****"}
+  응답: HTTP 200  {"id":"8ee57f30-1c7d-4c6b-8574-b614b6083da9","aud":"authenticated","role":"authenticated","email":"pds.check.b@example.com","email_confirmed_at":"2026-12-23T13:32:00.622317Z","phone":"","confirmed_at":"2026-12-23T13:32:00.622317Z","last_sign_in_at":"2026-12-23
+  판정: 통과 — 기기2에서 비밀번호 변경
+  요청: POST /auth/v1/logout?scope=global  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 204  
+  판정: 통과 — 변경 직후 모든 세션 끊기(앱이 하는 동작)
+  요청: GET /rest/v1/pds_tasks?select=id&limit=1  [Authorization: Bearer eyJhb…생략]
+  응답: HTTP 401  {"code":"PT401","details":null,"hint":null,"message":"로그아웃되었거나 끝난 세션입니다. 다시 로그인해 주세요"}
+  판정: 통과 — 바꾼 뒤: 기기1의 이전 토큰 거절
+  요청: POST /auth/v1/token?grant_type=password (B, 옛 비밀번호 ****)
+  응답: HTTP 400  {"code":400,"error_code":"invalid_credentials","msg":"Invalid login credentials"}
+  판정: 통과 — 옛 비밀번호 로그인 거절
+  (시험 뒤 B의 비밀번호를 원래 시험용 비밀번호로 되돌림)
+
+[11. 남아 있는 세션 정리]
+  B 첫 로그인 세션도 로그아웃
+
+결과: 통과 29개 / 실패 0개
